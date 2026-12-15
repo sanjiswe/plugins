@@ -1,0 +1,39 @@
+name: Edge Stats
+description: Adds a timer since your last O to the top bar, with streaks, edges, a calendar of O-free days and your sessions
+version: 1.0
+ui:
+  css:
+    - edgestats.css
+  javascript:
+    - edgestats.js
+  assets:
+    /: .
+settings:
+  01_hideNavbarTimer:
+    displayName: Hide Top Bar Timer
+    type: BOOLEAN
+    description: Shows only the icon in the top bar, without the time since your last O. Default false.
+  02_ignoreImageOs:
+    displayName: "Ignore Image O's"
+    type: BOOLEAN
+    description: "O's on images don't reset the timer or count toward gaps, O days and sessions. Default false."
+  03_sessionBreakMinutes:
+    displayName: Break Between Sessions (minutes)
+    type: NUMBER
+    description: How long nothing has to play before the next video starts a new session. Only used without O Stats; with it, O Stats' own setting is used so both session lists match. Default 30.
+  04_sessionMinVideos:
+    displayName: Videos Needed for a Session
+    type: NUMBER
+    description: How many videos a session needs before it shows up in Sessions and counts toward edges. Sessions with fewer still count toward the time watched since your last O. Only used without O Stats; with it, O Stats' own setting is used so both session lists match. Default 1.
+  05_showWatchedTime:
+    displayName: Show Time Watched
+    type: BOOLEAN
+    description: Shows how long each video was watched in the Sessions list. A session's total time watched always shows. Only used without O Stats; with it, O Stats' own setting is used. Default false.
+
+# Watch time, playback and image O's come from O Stats when it's installed.
+# Without it, Edge Stats tracks them itself and saves them with
+# edgesaver.py (runPluginOperation), in edgedata.json
+exec:
+  - python
+  - '{pluginDir}/edgesaver.py'
+interface: raw

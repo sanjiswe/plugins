@@ -1,0 +1,1440 @@
+/* Edge Stats - in the same style as O Stats. Everything but the top
+   bar button sits inside the .es panel, with its own copy of O Stats'
+   tokens, so it looks the same whether or not O Stats is installed. */
+
+/* ===== Top bar button ===== */
+.es-nav-btn {
+  gap: 0.4rem;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.es-nav-icon {
+  font-size: 1.1rem;
+  line-height: 1;
+}
+
+.es-nav-label {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #a78bfa;
+}
+
+.es-nav-label:empty {
+  display: none;
+}
+
+/* ===== Tokens ===== */
+.es {
+  --es-card: rgba(255, 255, 255, 0.035);
+  --es-card-hover: rgba(255, 255, 255, 0.06);
+  --es-inset: rgba(0, 0, 0, 0.22);
+  --es-border: rgba(255, 255, 255, 0.08);
+  --es-border-strong: rgba(255, 255, 255, 0.16);
+  --es-text: #f2f5f8;
+  --es-muted: #9aa5b1;
+  --es-faint: #6b7682;
+  --es-radius: 14px;
+  --es-radius-sm: 9px;
+
+  --es-blue: #4c8dff;
+  --es-green: #34c38f;
+  --es-amber: #f5b942;
+  --es-orange: #ff8a3d;
+  --es-purple: #a78bfa;
+  --es-pink: #f472b6;
+  --es-gray: #8a94a6;
+
+  color: var(--es-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.es *,
+.es *::before,
+.es *::after {
+  box-sizing: border-box;
+}
+
+/* ===== Panel ===== */
+/* Above Stash's top bar (1030) and its menus */
+.es-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1070;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 3vh 1rem;
+  overflow-y: auto;
+  background: rgba(5, 8, 11, 0.72);
+  backdrop-filter: blur(3px);
+}
+
+.es-dialog {
+  width: 100%;
+  max-width: 1160px;
+  display: flex;
+  flex-direction: column;
+  gap: 2rem;
+  padding: 1.4rem 1.5rem 1.5rem;
+  background: #182028;
+  border: 1px solid var(--es-border-strong);
+  border-radius: 18px;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.6);
+}
+
+.es-card {
+  background: var(--es-card);
+  border: 1px solid var(--es-border);
+  border-radius: var(--es-radius);
+}
+
+.es-loading {
+  padding: 3rem 1rem;
+  text-align: center;
+  color: var(--es-faint);
+}
+
+.es-note {
+  padding: 0.9rem 1.1rem;
+  font-size: 0.88rem;
+  color: var(--es-muted);
+  border: 1px dashed var(--es-border-strong);
+  border-radius: var(--es-radius-sm);
+}
+
+.es-source {
+  margin-top: -1rem;
+  text-align: right;
+  font-size: 0.75rem;
+  color: var(--es-faint);
+}
+
+/* ===== Header ===== */
+.es-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.es-hero-title {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+}
+
+.es-hero-mark {
+  width: 46px;
+  height: 46px;
+  border-radius: 13px;
+  display: grid;
+  place-items: center;
+  font-size: 1.45rem;
+  background: linear-gradient(
+    135deg,
+    rgba(167, 139, 250, 0.35),
+    rgba(167, 139, 250, 0.08)
+  );
+  border: 1px solid rgba(167, 139, 250, 0.35);
+}
+
+.es-hero h2 {
+  margin: 0;
+  font-size: 1.6rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--es-text);
+}
+
+.es-hero-sub {
+  color: var(--es-muted);
+  font-size: 0.9rem;
+  margin-top: 0.1rem;
+}
+
+.es-hero-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+/* ===== Sections ===== */
+.es-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  scroll-margin-top: 1rem;
+}
+
+.es-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.es-section-title {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--es-muted);
+}
+
+/* ===== Buttons ===== */
+.es-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.4rem 0.8rem;
+  font-size: 0.85rem;
+  color: var(--es-text);
+  background: transparent;
+  border: 1px solid var(--es-border-strong);
+  border-radius: var(--es-radius-sm);
+  cursor: pointer;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s;
+}
+
+.es-btn:hover:not(:disabled) {
+  background: var(--es-card-hover);
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+.es-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.es-btn-icon {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  justify-content: center;
+  font-size: 1rem;
+}
+
+.es-pager {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.es-pager-label {
+  min-width: 4.5rem;
+  text-align: center;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.es-tag {
+  display: inline-block;
+  padding: 0 0.45rem;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--es-pink);
+  background: color-mix(in srgb, var(--es-pink) 15%, transparent);
+  vertical-align: 1px;
+}
+
+/* ===== Timer ===== */
+.es-timer {
+  --es-accent: var(--es-purple);
+  position: relative;
+  overflow: hidden;
+  padding: 1.5rem 1.5rem 1.3rem;
+  text-align: center;
+  background:
+    radial-gradient(
+      120% 140% at 50% 0%,
+      color-mix(in srgb, var(--es-accent) 16%, transparent),
+      transparent 60%
+    ),
+    var(--es-card);
+}
+
+.es-timer::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 3px;
+  background: var(--es-accent);
+  opacity: 0.7;
+}
+
+.es-timer-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--es-accent);
+}
+
+.es-timer-units {
+  display: flex;
+  justify-content: center;
+  gap: 0.75rem;
+  margin: 0.9rem 0 1.3rem;
+}
+
+.es-timer-unit {
+  min-width: 6.5rem;
+  padding: 0.75rem 0.5rem 0.6rem;
+  background: var(--es-inset);
+  border: 1px solid var(--es-border);
+  border-radius: 12px;
+}
+
+.es-timer-value {
+  font-size: 3rem;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+
+/* The seconds, ticking, in the timer's colour */
+.es-timer .es-timer-unit:last-child .es-timer-value {
+  color: var(--es-accent);
+}
+
+.es-timer-name {
+  margin-top: 0.4rem;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--es-muted);
+}
+
+/* The current gap against your record */
+.es-progress {
+  position: relative;
+  height: 12px;
+  max-width: 760px;
+  margin: 0 auto;
+  border-radius: 999px;
+  background: var(--es-inset);
+  border: 1px solid var(--es-border);
+}
+
+.es-progress-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: inherit;
+  background: linear-gradient(
+    to right,
+    color-mix(in srgb, var(--es-accent) 45%, transparent),
+    var(--es-accent)
+  );
+  transition: width 0.4s;
+}
+
+.es-progress-scale {
+  display: flex;
+  justify-content: space-between;
+  max-width: 760px;
+  margin: 0.45rem auto 0;
+  font-size: 0.75rem;
+  color: var(--es-faint);
+}
+
+.es-progress-percent {
+  color: var(--es-muted);
+  font-weight: 600;
+}
+
+.es-timer-note {
+  margin-top: 0.9rem;
+  font-size: 0.88rem;
+  color: var(--es-muted);
+}
+
+.es-timer-note a {
+  color: var(--es-text);
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+
+/* ===== Stat cards ===== */
+.es-grid {
+  display: grid;
+  gap: 0.9rem;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+}
+
+.es-stat {
+  --es-accent: var(--es-blue);
+  position: relative;
+  padding: 1.05rem 1.1rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.es-stat::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 2px;
+  background: var(--es-accent);
+  opacity: 0.55;
+}
+
+.es-stat-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  font-size: 1.05rem;
+  margin-bottom: 0.55rem;
+  background: color-mix(in srgb, var(--es-accent) 16%, transparent);
+  border: 1px solid color-mix(in srgb, var(--es-accent) 30%, transparent);
+}
+
+.es-stat-value {
+  font-size: 1.6rem;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.es-stat-label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--es-muted);
+  margin-top: 0.2rem;
+}
+
+.es-stat-sub {
+  font-size: 0.8rem;
+  color: var(--es-faint);
+  margin-top: 0.15rem;
+  line-height: 1.4;
+}
+
+/* ===== Charts ===== */
+.es-chart {
+  --es-accent: var(--es-blue);
+  padding: 1.1rem 1.25rem 1rem;
+}
+
+.es-chart-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-bottom: 1rem;
+}
+
+.es-chart-title {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--es-text);
+}
+
+.es-chart-title::before {
+  content: '';
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+  background: var(--es-accent);
+}
+
+.es-chart-total {
+  font-size: 0.85rem;
+  color: var(--es-muted);
+  margin-top: 0.2rem;
+}
+
+.es-chart-total strong {
+  color: var(--es-text);
+}
+
+/* ===== Videos Watched ===== */
+.es-videos {
+  padding: 0.35rem;
+  border: 1px solid var(--es-border);
+  border-radius: var(--es-radius-sm);
+  background: var(--es-inset);
+}
+
+.es-video {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 0.5rem;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  color: inherit;
+  text-decoration: none;
+  transition: background-color 0.15s;
+}
+
+.es-video:hover {
+  background: var(--es-card-hover);
+  color: inherit;
+  text-decoration: none;
+}
+
+.es-video + .es-video {
+  margin-top: 2px;
+}
+
+.es-video.has-o {
+  background: rgba(76, 141, 255, 0.08);
+  border-color: rgba(76, 141, 255, 0.35);
+}
+
+.es-video.has-o:hover {
+  background: rgba(76, 141, 255, 0.14);
+}
+
+.es-video img {
+  width: 88px;
+  height: 50px;
+  flex-shrink: 0;
+  object-fit: cover;
+  border-radius: 6px;
+  background: #000;
+}
+
+.es-video img.is-image {
+  object-fit: contain;
+}
+
+.es-video-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.es-video-title {
+  font-size: 0.9rem;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.es-video-meta {
+  margin-top: 0.15rem;
+  font-size: 0.78rem;
+  color: var(--es-muted);
+}
+
+.es-video-emoji {
+  flex-shrink: 0;
+  padding: 0 0.35rem;
+  font-size: 1.35rem;
+  white-space: nowrap;
+}
+
+.es-empty {
+  padding: 2.5rem 1rem;
+  text-align: center;
+  color: var(--es-faint);
+  font-size: 0.9rem;
+}
+
+.es-section-note {
+  font-size: 0.8rem;
+  color: var(--es-faint);
+}
+
+/* A new record: the timer turns gold */
+.es-timer.is-record {
+  --es-accent: var(--es-amber);
+}
+
+/* An edge: a session with no O */
+.es-tag.is-edge {
+  color: var(--es-green);
+  background: color-mix(in srgb, var(--es-green) 15%, transparent);
+}
+
+/* Edges Only, on while pressed */
+.es-toggle {
+  padding: 0.25rem 0.75rem;
+  font-size: 0.8rem;
+  color: var(--es-muted);
+}
+
+.es-toggle[aria-pressed='true'] {
+  color: var(--es-green);
+  border-color: color-mix(in srgb, var(--es-green) 60%, transparent);
+  background: color-mix(in srgb, var(--es-green) 14%, transparent);
+}
+
+/* ===== Gap History ===== */
+.es-chart-plot {
+  position: relative;
+  height: 240px;
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  padding-top: 1.4rem;
+}
+
+.es-chart-grid {
+  position: absolute;
+  inset: 1.4rem 0 1.6rem 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.es-chart-grid span {
+  border-top: 1px dashed rgba(255, 255, 255, 0.07);
+}
+
+.es-chart-col {
+  --es-bar: var(--es-accent);
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  cursor: help;
+}
+
+.es-chart-col.is-record {
+  --es-bar: var(--es-amber);
+}
+
+.es-chart-bar-area {
+  flex: 1;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+}
+
+.es-chart-value {
+  margin-bottom: 4px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.es-chart-bar {
+  width: 100%;
+  max-width: 46px;
+  border-radius: 6px 6px 2px 2px;
+  background: linear-gradient(
+    to top,
+    color-mix(in srgb, var(--es-bar) 55%, transparent),
+    var(--es-bar)
+  );
+  transition: filter 0.15s;
+}
+
+.es-chart-col:hover .es-chart-bar {
+  filter: brightness(1.2);
+}
+
+/* The gap still going */
+.es-chart-col.is-current .es-chart-bar {
+  background:
+    repeating-linear-gradient(
+      135deg,
+      transparent 0 6px,
+      rgba(0, 0, 0, 0.25) 6px 12px
+    ),
+    linear-gradient(
+      to top,
+      color-mix(in srgb, var(--es-bar) 55%, transparent),
+      var(--es-bar)
+    );
+}
+
+.es-chart-label {
+  height: 1.6rem;
+  display: flex;
+  align-items: flex-end;
+  font-size: 0.72rem;
+  color: var(--es-muted);
+  white-space: nowrap;
+}
+
+.es-chart-col.is-current .es-chart-label {
+  color: var(--es-text);
+  font-weight: 700;
+}
+
+/* Up to 30 bars: smaller numbers, and every other date. The first child
+   is the gridlines, so the first bar is child 2. */
+.es-chart-plot.is-dense .es-chart-value {
+  font-size: 0.58rem;
+}
+
+.es-chart-plot.is-dense
+  .es-chart-col:not(.is-current):nth-child(odd)
+  .es-chart-label {
+  visibility: hidden;
+}
+
+/* ===== O-free Calendar ===== */
+.es-heatmap-scroll {
+  overflow-x: auto;
+  padding-bottom: 0.25rem;
+}
+
+.es-heatmap-grid {
+  display: grid;
+  grid-template-columns: 2rem repeat(var(--es-weeks), minmax(10px, 1fr));
+  grid-template-rows: 1.1rem repeat(7, auto);
+  gap: 3px;
+  min-width: 640px;
+}
+
+.es-heatmap-weekday {
+  grid-column: 1;
+  align-self: center;
+  font-size: 0.68rem;
+  line-height: 1;
+  color: var(--es-faint);
+}
+
+.es-heatmap-month {
+  grid-row: 1;
+  font-size: 0.7rem;
+  color: var(--es-muted);
+  white-space: nowrap;
+}
+
+.es-heatmap-cell {
+  display: block;
+  aspect-ratio: 1;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.06);
+  outline: 1px solid transparent;
+  outline-offset: 1px;
+  transition: outline-color 0.1s;
+}
+
+.es-heatmap-cell.is-clickable {
+  cursor: pointer;
+}
+
+.es-heatmap-cell.is-clickable:hover {
+  outline-color: rgba(255, 255, 255, 0.6);
+}
+
+/* O-free: from just lit (nothing watched) to bright (watched the most) */
+.es-heatmap-cell[data-level='1'] {
+  background: color-mix(in srgb, var(--es-accent) 22%, transparent);
+}
+
+.es-heatmap-cell[data-level='2'] {
+  background: color-mix(in srgb, var(--es-accent) 45%, transparent);
+}
+
+.es-heatmap-cell[data-level='3'] {
+  background: color-mix(in srgb, var(--es-accent) 70%, transparent);
+}
+
+.es-heatmap-cell[data-level='4'] {
+  background: var(--es-accent);
+}
+
+/* A day with an O: dim, outlined in blue */
+.es-heatmap-cell.is-o {
+  background: rgba(76, 141, 255, 0.12);
+  box-shadow: inset 0 0 0 1px rgba(76, 141, 255, 0.7);
+}
+
+/* Before your first O, and the rest of this year */
+.es-heatmap-cell.is-untracked {
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.es-heatmap-cell.is-future {
+  opacity: 0.45;
+}
+
+/* Days from the neighbouring years in the first and last week */
+.es-heatmap-cell.is-outside {
+  background: transparent;
+}
+
+.es-heatmap-cell.is-today {
+  outline-color: var(--es-text);
+}
+
+.es-heatmap-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  flex-wrap: wrap;
+  margin-top: 0.9rem;
+  font-size: 0.82rem;
+  color: var(--es-muted);
+}
+
+.es-heatmap-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.4rem;
+}
+
+.es-heatmap-fact strong {
+  color: var(--es-text);
+}
+
+.es-heatmap-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.75rem;
+}
+
+.es-heatmap-legend .es-heatmap-cell {
+  width: 12px;
+}
+
+.es-heatmap-legend span {
+  margin-left: 2px;
+}
+
+.es-heatmap-legend .es-legend-gap {
+  margin-right: 0.6rem;
+}
+
+/* ===== Sessions ===== */
+.es-sessions .es-chart-head {
+  align-items: center;
+}
+
+.es-session-list {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.es-session-wrap,
+.es-day-wrap {
+  border: 1px solid var(--es-border);
+  border-radius: var(--es-radius-sm);
+  background: var(--es-inset);
+  overflow: hidden;
+  scroll-margin: 1rem;
+}
+
+.es-session-wrap.is-open,
+.es-day-wrap.is-open {
+  border-color: var(--es-border-strong);
+}
+
+/* With an O: blue, like an O in O Stats */
+.es-session-wrap.has-o,
+.es-day-wrap.has-o {
+  background: rgba(76, 141, 255, 0.08);
+  border-color: rgba(76, 141, 255, 0.35);
+}
+
+/* An edge: green */
+.es-session-wrap.is-edge,
+.es-day-wrap.is-edge {
+  background: rgba(52, 195, 143, 0.07);
+  border-color: rgba(52, 195, 143, 0.32);
+}
+
+/* A day's summary row: which day, its totals */
+.es-day {
+  display: grid;
+  grid-template-columns: 8.5rem minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 1rem;
+  width: 100%;
+  padding: 0.65rem 0.85rem;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+
+.es-day:hover {
+  background: var(--es-card-hover);
+}
+
+.es-day:focus-visible {
+  outline: 2px solid var(--es-accent);
+  outline-offset: -2px;
+}
+
+/* A day's sessions, inside it */
+.es-day-sessions {
+  display: grid;
+  gap: 0.3rem;
+  margin: 0 0.6rem 0.6rem;
+}
+
+.es-day-sessions .es-session-wrap {
+  background: var(--es-inset);
+}
+
+/* A session's summary row: when, how much, a few thumbnails */
+.es-session {
+  display: grid;
+  grid-template-columns: 8.5rem minmax(0, 1fr) auto auto auto;
+  align-items: center;
+  gap: 1rem;
+  width: 100%;
+  padding: 0.65rem 0.85rem;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+
+.es-session:hover {
+  background: var(--es-card-hover);
+}
+
+.es-session:focus-visible {
+  outline: 2px solid var(--es-accent);
+  outline-offset: -2px;
+}
+
+.es-session-day {
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.es-session-time {
+  margin-top: 0.1rem;
+  font-size: 0.78rem;
+  color: var(--es-muted);
+}
+
+.es-session-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.1rem;
+  font-size: 0.82rem;
+  color: var(--es-muted);
+}
+
+.es-session-stats strong {
+  color: var(--es-text);
+}
+
+.es-session-thumbs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.es-session-thumbs img {
+  width: 56px;
+  height: 32px;
+  object-fit: cover;
+  border-radius: 4px;
+  background: #000;
+}
+
+.es-session-extra {
+  padding: 0 0.2rem;
+  font-size: 0.75rem;
+  color: var(--es-muted);
+}
+
+.es-session-o {
+  font-size: 1.2rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.es-session-chevron {
+  color: var(--es-faint);
+  transition: transform 0.15s;
+}
+
+.es-session-wrap.is-open .es-session-chevron,
+.es-day-wrap.is-open > .es-day .es-session-chevron {
+  transform: rotate(180deg);
+}
+
+/* A session with just one video: one slim line linking to it */
+.es-session.is-compact {
+  grid-template-columns: 8.5rem 40px minmax(0, 1fr) auto auto;
+  gap: 0.75rem;
+  padding: 0.35rem 0.85rem;
+  font-size: 0.82rem;
+  color: inherit;
+  text-decoration: none;
+}
+
+/* Without Show Time Watched there's no time watched column */
+.es-session.is-compact:not(:has(.es-session-watched)) {
+  grid-template-columns: 8.5rem 40px minmax(0, 1fr) auto;
+}
+
+.es-session.is-compact .es-session-time {
+  margin-top: 0;
+}
+
+.es-session-thumb {
+  width: 40px;
+  height: 24px;
+  object-fit: cover;
+  border-radius: 3px;
+  background: #000;
+}
+
+.es-session-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.es-session-watched {
+  color: var(--es-muted);
+  white-space: nowrap;
+}
+
+.es-session.is-compact .es-session-o {
+  font-size: 0.95rem;
+}
+
+/* The videos in a session */
+.es-session-detail {
+  margin: 0 0.6rem 0.6rem;
+}
+
+.es-session-more {
+  display: flex;
+  margin: 0.8rem auto 0;
+}
+
+/* ===== No Nut November ===== */
+.es-nnn-btn {
+  color: var(--es-orange);
+  border-color: color-mix(in srgb, var(--es-orange) 45%, transparent);
+  font-weight: 600;
+}
+
+.es-nnn-btn:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--es-orange) 14%, transparent);
+  border-color: color-mix(in srgb, var(--es-orange) 70%, transparent);
+}
+
+.es-hero-mark.is-nnn {
+  background: linear-gradient(
+    135deg,
+    rgba(255, 138, 61, 0.35),
+    rgba(255, 138, 61, 0.08)
+  );
+  border-color: rgba(255, 138, 61, 0.35);
+}
+
+/* Only the ticking seconds of a November still going are coloured */
+.es-nnn-timer:not(.is-going) .es-timer-unit:last-child .es-timer-value {
+  color: inherit;
+}
+
+/* November, with a notch between each day */
+.es-progress-ticks {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(30, 1fr);
+  pointer-events: none;
+}
+
+.es-progress-ticks span + span {
+  border-left: 1px solid rgba(0, 0, 0, 0.35);
+}
+
+.es-progress-pin {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 1.25rem;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.6));
+}
+
+/* The month, Monday first */
+.es-nnn-cal {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.es-nnn-cal-weekday {
+  font-size: 0.7rem;
+  text-align: center;
+  color: var(--es-faint);
+}
+
+.es-nnn-cal-cell {
+  position: relative;
+  height: 68px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding: 0.4rem 0.5rem;
+  border: 0;
+  border-radius: var(--es-radius-sm);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--es-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  outline: 1px solid transparent;
+  outline-offset: 1px;
+  transition: outline-color 0.1s;
+}
+
+.es-nnn-cal-cell:hover:not(:disabled) {
+  outline-color: rgba(255, 255, 255, 0.6);
+}
+
+.es-nnn-cal-cell[data-level='1'],
+.es-nnn-swatch[data-level='1'] {
+  background: color-mix(in srgb, var(--es-accent) 30%, transparent);
+}
+
+.es-nnn-cal-cell[data-level='2'],
+.es-nnn-swatch[data-level='2'] {
+  background: color-mix(in srgb, var(--es-accent) 52%, transparent);
+}
+
+.es-nnn-cal-cell[data-level='3'],
+.es-nnn-swatch[data-level='3'] {
+  background: color-mix(in srgb, var(--es-accent) 76%, transparent);
+}
+
+.es-nnn-cal-cell[data-level='4'],
+.es-nnn-swatch[data-level='4'] {
+  background: var(--es-accent);
+}
+
+.es-nnn-cal-day {
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.es-nnn-cal-time {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.85);
+  white-space: nowrap;
+}
+
+.es-nnn-cal-o {
+  position: absolute;
+  top: 0.3rem;
+  right: 0.4rem;
+  font-size: 0.85rem;
+}
+
+.es-nnn-cal-cell.is-today {
+  outline-color: var(--es-text);
+}
+
+.es-nnn-cal-cell.is-selected {
+  outline: 2px solid var(--es-orange);
+  outline-offset: 2px;
+}
+
+/* The day of the first O, then the days after it, struck through */
+.es-nnn-cal-cell.is-fail {
+  box-shadow: inset 0 0 0 2px var(--es-pink);
+}
+
+.es-nnn-cal-cell.is-after {
+  background-image: repeating-linear-gradient(
+    135deg,
+    transparent 0 6px,
+    rgba(0, 0, 0, 0.22) 6px 12px
+  );
+}
+
+.es-nnn-cal-cell.is-future {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.es-nnn-cal-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  flex-wrap: wrap;
+  margin-top: 0.9rem;
+  font-size: 0.82rem;
+  color: var(--es-muted);
+}
+
+.es-nnn-cal-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.4rem;
+}
+
+.es-nnn-cal-fact strong {
+  color: var(--es-text);
+}
+
+.es-nnn-cal-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.75rem;
+}
+
+.es-nnn-swatch {
+  display: block;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.es-nnn-cal-legend span:first-child {
+  margin-right: 2px;
+}
+
+.es-nnn-cal-legend span:last-child {
+  margin-left: 2px;
+}
+
+/* One day: what was watched, then its numbers */
+.es-otd {
+  padding: 1.15rem 1.25rem 0;
+}
+
+.es-otd-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-bottom: 1.1rem;
+}
+
+.es-otd-date {
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.es-otd-weekday {
+  color: var(--es-muted);
+  font-size: 0.85rem;
+}
+
+.es-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.6rem;
+}
+
+.es-panel-title {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--es-muted);
+}
+
+/* The day's sessions, under its videos */
+.es-nnn-sessions-head {
+  margin-top: 1.25rem;
+}
+
+.es-panel-title .es-count {
+  margin-left: 0.4rem;
+  color: var(--es-faint);
+}
+
+/* Five videos fit, the rest scroll */
+.es-videos.is-collapsed {
+  max-height: calc(5 * (50px + 1rem + 2px) + 4 * 2px + 0.7rem + 2px);
+  overflow-y: auto;
+}
+
+.es-otd-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  margin: 1.25rem -1.25rem 0;
+  border-top: 1px solid var(--es-border);
+}
+
+.es-otd-stat {
+  padding: 1rem 1.25rem 1.1rem;
+  text-align: center;
+}
+
+.es-otd-stat + .es-otd-stat {
+  border-left: 1px solid var(--es-border);
+}
+
+.es-otd-stat-value {
+  font-size: 1.6rem;
+  font-weight: 700;
+  color: var(--es-accent);
+}
+
+.es-otd-stat-label {
+  margin-top: 0.15rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--es-muted);
+}
+
+/* ===== Narrow screens ===== */
+@media (max-width: 600px) {
+  .es-overlay {
+    padding: 0;
+  }
+
+  .es-dialog {
+    min-height: 100%;
+    gap: 1.5rem;
+    padding: 1rem 0.85rem 1.25rem;
+    border-radius: 0;
+    border: 0;
+  }
+
+  .es-hero h2 {
+    font-size: 1.3rem;
+  }
+
+  .es-timer {
+    padding: 1.2rem 0.85rem 1rem;
+  }
+
+  .es-timer-units {
+    gap: 0.4rem;
+  }
+
+  .es-timer-unit {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .es-timer-value {
+    font-size: 2rem;
+  }
+
+  .es-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .es-stat-value {
+    font-size: 1.35rem;
+  }
+
+  .es-chart {
+    padding: 1rem 0.85rem 0.85rem;
+  }
+
+  .es-chart-plot {
+    height: 200px;
+    gap: 2px;
+  }
+
+  .es-chart-plot.is-dense .es-chart-value {
+    display: none;
+  }
+
+  /* When, the tag and the arrow on top; what was watched underneath */
+  .es-session {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 0.4rem 0.75rem;
+  }
+
+  .es-session-stats {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .es-session-thumbs {
+    display: none;
+  }
+
+  .es-day {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 0.4rem 0.75rem;
+  }
+
+  .es-day .es-session-stats {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .es-session.is-compact,
+  .es-session.is-compact:not(:has(.es-session-watched)) {
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    gap: 0.5rem;
+  }
+
+  .es-session-thumb {
+    display: none;
+  }
+
+  .es-nnn-cal {
+    gap: 3px;
+  }
+
+  .es-nnn-cal-cell {
+    height: 48px;
+    padding: 0.3rem;
+  }
+
+  .es-nnn-cal-time {
+    display: none;
+  }
+
+  .es-otd {
+    padding: 1rem 0.85rem 0;
+  }
+
+  .es-otd-stats {
+    margin: 1rem -0.85rem 0;
+  }
+
+  .es-otd-stat + .es-otd-stat {
+    border-left: 0;
+  }
+
+  .es-otd-stat:nth-child(even) {
+    border-left: 1px solid var(--es-border);
+  }
+}
