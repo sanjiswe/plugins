@@ -2328,9 +2328,12 @@
   const SESSION_MIN_STRETCH_SECONDS = 5
   // Only sessions with at least this many videos are shown (a setting).
   // The others still count toward watch time and Content Viewed.
-  const DEFAULT_SESSION_MIN_VIDEOS = 2
+  const DEFAULT_SESSION_MIN_VIDEOS = 1
   let sessionMinVideos = DEFAULT_SESSION_MIN_VIDEOS
   const isShownSession = (session) => session.videos.size >= sessionMinVideos
+  // Whether each video's time watched is shown in Sessions and Content
+  // Viewed (a setting, off by default). Session totals always show.
+  let showWatchedTime = false
 
   // scenes need their play history (addPlayHistory), to tell which videos
   // Stash counted as watched
@@ -2642,7 +2645,9 @@
     container,
     sessions,
     scenes,
-    { perPage = SESSIONS_PER_PAGE } = {},
+    // showDay: off for a single day's list (On This Day), where every
+    // session has the same date
+    { perPage = SESSIONS_PER_PAGE, showDay = true } = {},
   ) {
     const scenesById = new Map(scenes.map((scene) => [String(scene.id), scene]))
     const plural = (n, word) =>
@@ -2680,7 +2685,9 @@
           'os-video-meta',
           image
             ? `${formatClock(time)} · Image`
-            : `${formatClock(time)} · ${seconds > 0 ? `${formatWatched(seconds)} watched` : 'O only'}`,
+            : !showWatchedTime
+              ? formatClock(time)
+              : `${formatClock(time)} · ${seconds > 0 ? `${formatWatched(seconds)} watched` : 'O only'}`,
         ),
       )
       row.appendChild(info)
@@ -2692,7 +2699,60 @@
       return row
     }
 
+    // One video and nothing else (no image O's): a slim row linking
+    // straight to it, like in Edge Stats
+    function isCompact(session) {
+      return session.videos.size === 1 && session.os.every((event) => !event.image)
+    }
+
+    function addCompactRow(session) {
+      const wrap = createEl(
+        'div',
+        session.os.length > 0
+          ? 'os-session-wrap is-compact has-o'
+          : 'os-session-wrap is-compact',
+      )
+      const sceneId = [...session.videos.keys()][0]
+      const scene = scenesById.get(sceneId)
+      const item = scene ? highlightOf({ scene }) : null
+      const row = createEl('a', 'os-session is-compact')
+      if (item) openInNewTab(row, item.href)
+
+      row.appendChild(
+        createEl('span', 'os-session-time', formatClockRange(session.start, session.end)),
+      )
+      const thumb = createEl('img', 'os-session-thumb')
+      thumb.src = item?.cover || ''
+      thumb.loading = 'lazy'
+      thumb.alt = ''
+      row.appendChild(thumb)
+      row.appendChild(
+        createEl('span', 'os-session-title', item?.title || `Deleted scene ${sceneId}`),
+      )
+      if (showWatchedTime) {
+        row.appendChild(
+          createEl('span', 'os-session-watched', formatWatched(session.seconds)),
+        )
+      }
+      const os = session.os.length
+      row.appendChild(
+        createEl('span', 'os-session-o', os > 1 ? `💦 ${os}×` : os ? '💦' : ''),
+      )
+      row.title =
+        `${formatSessionDay(session.start)}, ${formatClockRange(session.start, session.end)}: ` +
+        `${item?.title || 'Deleted scene'}, ${plural(os, 'O')}` +
+        (showWatchedTime ? `, ${formatWatched(session.seconds)} watched` : '')
+
+      wrap.appendChild(row)
+      list.appendChild(wrap)
+      rows.set(session.id, { wrap, setOpen() {} })
+    }
+
     function addRow(session) {
+      if (isCompact(session)) {
+        addCompactRow(session)
+        return
+      }
       // Blue, like an O in Content Viewed, when the session had one
       const wrap = createEl(
         'div',
@@ -2702,11 +2762,13 @@
       row.type = 'button'
 
       const when = createEl('div', 'os-session-when')
-      when.appendChild(createEl('div', 'os-session-day', formatSessionDay(session.start)))
+      if (showDay) {
+        when.appendChild(createEl('div', 'os-session-day', formatSessionDay(session.start)))
+      }
       when.appendChild(
         createEl(
           'div',
-          'os-session-time',
+          showDay ? 'os-session-time' : 'os-session-time is-only',
           formatClockRange(session.start, session.end),
         ),
       )
@@ -2816,6 +2878,7 @@
       streakLabel,
       gapLabel,
       gapNoun,
+      levelSteps = null,
     },
   ) {
     const activeDayKeys = Object.keys(dayTotals)
@@ -2872,10 +2935,25 @@
       }
     })
 
-    // Shade 0-4: nothing, then four steps relative to the busiest day
+    // Shade 0-4: nothing, then four steps. With levelSteps (three
+    // cutoffs) the steps are fixed, so one unusually big day doesn't fade
+    // the rest; without, they're relative to the year's busiest day.
     function getLevel(value, maxValue) {
       if (value <= 0) return 0
+      if (levelSteps) {
+        const below = levelSteps.findIndex((step) => value < step)
+        return below === -1 ? 4 : below + 1
+      }
       return Math.min(4, Math.ceil((value / maxValue) * 4))
+    }
+
+    // The legend's tooltip for each shade, with fixed steps
+    function levelRange(level) {
+      if (!levelSteps) return ''
+      if (level === 0) return formatValue(0)
+      if (level === 1) return `Under ${formatDuration(levelSteps[0])}`
+      if (level === 4) return `${formatDuration(levelSteps[2])} or more`
+      return `${formatDuration(levelSteps[level - 2])}–${formatDuration(levelSteps[level - 1])}`
     }
 
     function formatDayLong(date) {
@@ -3145,6 +3223,7 @@
       for (let level = 0; level <= 4; level++) {
         const swatch = createEl('i', 'os-heatmap-cell')
         swatch.dataset.level = String(level)
+        if (levelSteps) swatch.title = levelRange(level)
         legend.appendChild(swatch)
       }
       legend.appendChild(createEl('span', '', 'More'))
@@ -3183,6 +3262,8 @@
       formatValue: (seconds) =>
         seconds > 0 ? `${formatDuration(seconds)} watched` : 'Nothing watched',
       formatTotal: (total) => `${formatDuration(total)} watched`,
+      // Under 15m, 15–45m, 45m–1h 30m, 1h 30m or more
+      levelSteps: [15 * 60, 45 * 60, 90 * 60],
       streakLabel: 'Longest watch streak',
       gapLabel: 'Longest break',
       gapNoun: 'watch',
@@ -4218,7 +4299,7 @@
           // when a viewing has more than one O or play
           let watchTimeText = image ? `${timeStr} · Image` : timeStr
           const viewing = scene && viewingOf(String(scene.id), time.getTime())
-          if (viewing && !shownViewings.has(viewing)) {
+          if (showWatchedTime && viewing && !shownViewings.has(viewing)) {
             shownViewings.add(viewing)
             if (viewing.seconds >= 1) {
               watchTimeText = `${timeStr} · ${formatWatched(viewing.seconds)} watched`
@@ -4263,6 +4344,7 @@
         sessionsPanel.appendChild(sessionsHead)
         openSession = createSessionList(sessionsPanel, daySessions, scenes, {
           perPage: Infinity,
+          showDay: false,
         })
         if (canCollapse && !sessionsExpanded) {
           sessionsPanel
@@ -4579,7 +4661,7 @@
     // Sessions, from the playback stretches. The break that ends one is a
     // setting (minutes); anything that isn't a positive number uses 30.
     // So is how many videos one needs to be shown; anything that isn't a
-    // positive number uses 2. They need play history (to list only the
+    // positive number uses 1. They need play history (to list only the
     // videos Stash counted as watched), so they're worked out once it has
     // loaded, below.
     const sessionBreak =
@@ -4590,6 +4672,7 @@
       Number(settings.sessionMinVideos) > 0
         ? Number(settings.sessionMinVideos)
         : DEFAULT_SESSION_MIN_VIDEOS
+    showWatchedTime = !!settings.showWatchedTime
     // Recent Sessions is hidden for now; On This Day lists each day's
     let sessionsSection = null
     if (SHOW_RECENT_SESSIONS && !settings.hideSessions) {

@@ -1,6 +1,6 @@
 name: O Stats
 description: Adds O stats to the stats page
-version: 2.3
+version: 2.4
 url: https://discourse.stashapp.cc/t/o-stats/4766/7
 ui:
   css:
@@ -129,7 +129,11 @@ settings:
   20c_sessionMinVideos:
     displayName: '[Sessions] Videos Needed for a Session'
     type: NUMBER
-    description: How many videos a session needs before it shows up in On This Day. Sessions with fewer still count toward your watch time. Default 2.
+    description: How many videos a session needs before it shows up in On This Day. A session with just one video shows as one slim row linking to it. Sessions with fewer still count toward your watch time. Default 1.
+  20d_showWatchedTime:
+    displayName: '[Sessions & On This Day] Show Time Watched'
+    type: BOOLEAN
+    description: Shows how long each video was watched in the Sessions list and in On This Day's Content Viewed list. A session's total time watched always shows. Default false.
   21_showLibraryStats:
     displayName: Show Library Stats
     type: BOOLEAN

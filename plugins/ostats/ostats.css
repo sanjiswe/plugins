@@ -1033,6 +1033,14 @@ a.os-stat:hover {
   font-variant-numeric: tabular-nums;
 }
 
+/* Just the times, without the day above them (On This Day's list) */
+.os-session-time.is-only {
+  margin-top: 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--os-text);
+}
+
 .os-session-stats {
   display: flex;
   flex-wrap: wrap;
@@ -1084,6 +1092,54 @@ a.os-stat:hover {
   margin: 0.8rem auto 0;
 }
 
+/* A session with just one video: one slim line linking to it. The time
+   watched column is only there with Show Time Watched on. */
+.os-session.is-compact {
+  grid-template-columns: 8.5rem 40px minmax(0, 1fr) auto auto;
+  gap: 0.75rem;
+  padding: 0.35rem 0.85rem;
+  font-size: 0.82rem;
+  color: inherit;
+  text-decoration: none;
+}
+
+.os-session.is-compact:hover {
+  color: inherit;
+  text-decoration: none;
+}
+
+.os-session.is-compact:not(:has(.os-session-watched)) {
+  grid-template-columns: 8.5rem 40px minmax(0, 1fr) auto;
+}
+
+.os-session.is-compact .os-session-time {
+  margin-top: 0;
+}
+
+.os-session-thumb {
+  width: 40px;
+  height: 24px;
+  object-fit: cover;
+  border-radius: 3px;
+  background: #000;
+}
+
+.os-session-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.os-session-watched {
+  color: var(--os-muted);
+  white-space: nowrap;
+}
+
+.os-session.is-compact .os-session-o {
+  font-size: 0.95rem;
+}
+
 @media (max-width: 600px) {
   /* When, 💦 and the arrow on top; what was watched underneath */
   .os-session {
@@ -1097,6 +1153,16 @@ a.os-stat:hover {
   }
 
   .os-session-thumbs {
+    display: none;
+  }
+
+  .os-session.is-compact,
+  .os-session.is-compact:not(:has(.os-session-watched)) {
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    gap: 0.5rem;
+  }
+
+  .os-session-thumb {
     display: none;
   }
 }
