@@ -112,16 +112,63 @@
     } catch (e) {}
   }
 
-  // "9:42pm"
+  // Dates and times follow Stash's interface language (Settings > Interface),
+  // or the browser's when Stash has none set. Read again each time the
+  // panel loads, so a change in Stash shows up without reloading the page.
+  let stashLocale = null
+  async function loadLocale() {
+    try {
+      const data = await callGQL('query { configuration { interface { language } } }')
+      stashLocale = data.configuration?.interface?.language || null
+    } catch (e) {
+      debugLog('Failed to load Stash language:', e)
+    }
+  }
+  function getLocale() {
+    const candidates = [stashLocale, ...(navigator.languages || []), navigator.language]
+    for (const locale of candidates) {
+      if (!locale) continue
+      try {
+        if (Intl.DateTimeFormat.supportedLocalesOf(locale).length) return locale
+      } catch (e) {}
+    }
+    return undefined
+  }
+
+  // "9:42pm" in a 12-hour locale (am/pm kept short), "21:42" in a 24-hour one.
+  // period is the am/pm part, empty in a 24-hour locale.
+  function clockParts(date) {
+    const parts = new Intl.DateTimeFormat(getLocale(), {
+      hour: 'numeric',
+      minute: '2-digit',
+    }).formatToParts(date)
+    let text = ''
+    let period = ''
+    parts.forEach((part) => {
+      if (part.type === 'dayPeriod') {
+        // "PM" / "p.m." → "pm", right after the minutes
+        if (/^[ap]\.?\s?m\.?$/i.test(part.value)) {
+          period = part.value.replace(/[.\s]/g, '').toLowerCase()
+          text = text.replace(/\s+$/, '')
+          text += period
+        } else {
+          period = part.value
+          text += part.value
+        }
+      } else {
+        text += part.value
+      }
+    })
+    return { text: text.trim(), period }
+  }
+
   function formatClock(date) {
-    const hour = date.getHours()
-    const minute = String(date.getMinutes()).padStart(2, '0')
-    return `${hour % 12 || 12}:${minute}${hour < 12 ? 'am' : 'pm'}`
+    return clockParts(date).text
   }
 
   // "Thu, Nov 12"
   function formatDayShort(date) {
-    return date.toLocaleDateString('en-US', {
+    return date.toLocaleDateString(getLocale(), {
       weekday: 'short',
       month: 'short',
       day: 'numeric',
@@ -736,6 +783,7 @@
           ) { scenes { id o_history } }
         }`),
         loadWatchData(),
+        loadLocale(),
       ])
       navState.settings = settings
       navState.os = collectOs(
@@ -1269,11 +1317,12 @@
 
   // "9:42–11:15pm"; the first am/pm is dropped when both match
   function formatClockRange(start, end) {
-    const from = formatClock(start)
-    const to = formatClock(end)
-    return from.slice(-2) === to.slice(-2)
-      ? `${from.slice(0, -2)}–${to}`
-      : `${from}–${to}`
+    const from = clockParts(start)
+    const to = clockParts(end)
+    if (from.period && from.period === to.period && from.text.endsWith(from.period)) {
+      return `${from.text.slice(0, -from.period.length).trim()}–${to.text}`
+    }
+    return `${from.text}–${to.text}`
   }
 
   // "Today", "Yesterday", "Fri, Oct 31" (with the year if not this year)
@@ -1283,7 +1332,7 @@
     yesterday.setDate(yesterday.getDate() - 1)
     if (day === getTodayDate()) return 'Today'
     if (day === getLocalDateString(yesterday)) return 'Yesterday'
-    return date.toLocaleDateString('en-US', {
+    return date.toLocaleDateString(getLocale(), {
       weekday: 'short',
       month: 'short',
       day: 'numeric',
@@ -1340,6 +1389,7 @@
       getScenes(),
       loadWatchData(),
       getDataSource(),
+      loadLocale(),
     ])
     const images = settings.ignoreImageOs ? [] : await getImagesWithOs()
     // With O Stats, its session settings, so the two session lists match.
@@ -1766,7 +1816,7 @@
           'div',
           'es-chart-label',
           end
-            ? end.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+            ? end.toLocaleDateString(getLocale(), { month: 'short', day: 'numeric' })
             : 'Now',
         ),
       )
@@ -1835,7 +1885,7 @@
     })
 
     const formatDayLong = (date) =>
-      date.toLocaleDateString('en-US', {
+      date.toLocaleDateString(getLocale(), {
         weekday: 'short',
         month: 'short',
         day: 'numeric',
@@ -1912,7 +1962,7 @@
         const monthLabel = createEl(
           'div',
           'es-heatmap-month',
-          first.toLocaleDateString('en-US', { month: 'short' }),
+          first.toLocaleDateString(getLocale(), { month: 'short' }),
         )
         monthLabel.style.gridColumn = String(week + 2)
         grid.appendChild(monthLabel)
@@ -2351,14 +2401,14 @@
         createEl(
           'div',
           'es-otd-date',
-          date.toLocaleDateString('en-US', { month: 'long', day: 'numeric' }),
+          date.toLocaleDateString(getLocale(), { month: 'long', day: 'numeric' }),
         ),
       )
       dateWrap.appendChild(
         createEl(
           'div',
           'es-otd-weekday',
-          `${date.toLocaleDateString('en-US', { weekday: 'long' })} · Day ${selected} of 30`,
+          `${date.toLocaleDateString(getLocale(), { weekday: 'long' })} · Day ${selected} of 30`,
         ),
       )
       head.appendChild(dateWrap)
