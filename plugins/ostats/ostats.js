@@ -857,8 +857,49 @@
 
   // "MM/DD/YY" from "YYYY-MM-DD"
   function formatShortDate(dayStr) {
-    const [year, month, day] = dayStr.split('-')
-    return `${month}/${day}/${year.slice(2)}`
+    return formatDate(parseLocalDate(dayStr), {
+      year: '2-digit',
+      month: '2-digit',
+      day: '2-digit',
+    })
+  }
+
+  // ===== DATE & TIME FORMAT =====
+  // Dates and times follow Stash's language (Settings > Interface), so
+  // English (UK) shows "12 Nov" and 21:42 and English (US) "Nov 12" and
+  // 9:42pm. The browser's language is used until it loads, or if it can't.
+  function validLocale(code) {
+    try {
+      return code && Intl.DateTimeFormat.supportedLocalesOf(code).length > 0
+        ? code
+        : null
+    } catch (e) {
+      return null
+    }
+  }
+  let locale = validLocale(navigator.language) || 'en-US'
+  let uses24HourClock = false
+  function setLocale(code) {
+    locale = validLocale(code) || locale
+    try {
+      const format = new Intl.DateTimeFormat(locale, { hour: 'numeric' })
+      const { hourCycle } = format.resolvedOptions()
+      uses24HourClock = hourCycle
+        ? hourCycle === 'h23' || hourCycle === 'h24'
+        : !format.formatToParts(new Date()).some((p) => p.type === 'dayPeriod')
+    } catch (e) {
+      uses24HourClock = false
+    }
+  }
+  setLocale(locale)
+  const localeReady = callGQL({
+    query: 'query { configuration { interface { language } } }',
+  })
+    .then((data) => setLocale(data.configuration?.interface?.language))
+    .catch((e) => console.warn("[OStats] Couldn't read Stash's language:", e))
+
+  function formatDate(date, options) {
+    return date.toLocaleDateString(locale, options)
   }
 
   // Parse "YYYY-MM-DD" as local midnight. new Date('YYYY-MM-DD') would be
@@ -1650,7 +1691,7 @@
     const sinceWatch = earlierSince(firstActive(watchTotals))
 
     const weekdayName = (day) =>
-      parseLocalDate(day).toLocaleDateString('en-US', { weekday: 'short' })
+      parseLocalDate(day).toLocaleDateString(locale, { weekday: 'short' })
     const formatCount = (n) => (Number.isInteger(n) ? String(n) : n.toFixed(1))
 
     // Totals add up over the days; ratios (min/O) are worked out over all
@@ -2239,10 +2280,10 @@
           const key = monthKey(year, m)
           const isFuture = key > currentKey
           bars.push({
-            label: new Date(year, m, 1).toLocaleDateString('en-US', {
+            label: new Date(year, m, 1).toLocaleDateString(locale, {
               month: 'short',
             }),
-            long: new Date(year, m, 1).toLocaleDateString('en-US', {
+            long: new Date(year, m, 1).toLocaleDateString(locale, {
               month: 'long',
               year: 'numeric',
             }),
@@ -2559,16 +2600,19 @@
     )
   }
 
-  // "9:42pm"; a range drops the first am/pm when both match: "9:42–11:15pm"
+  // "9:42pm", or "21:42" with a 24-hour clock (from Stash's language). A
+  // range drops the first am/pm when both match: "9:42–11:15pm"
   function formatClock(date) {
     const hour = date.getHours()
     const minute = String(date.getMinutes()).padStart(2, '0')
+    if (uses24HourClock) return `${String(hour).padStart(2, '0')}:${minute}`
     return `${hour % 12 || 12}:${minute}${hour < 12 ? 'am' : 'pm'}`
   }
 
   function formatClockRange(start, end) {
     const from = formatClock(start)
     const to = formatClock(end)
+    if (uses24HourClock) return `${from}–${to}`
     return from.slice(-2) === to.slice(-2)
       ? `${from.slice(0, -2)}–${to}`
       : `${from}–${to}`
@@ -2582,7 +2626,7 @@
     yesterday.setDate(yesterday.getDate() - 1)
     if (day === today) return 'Today'
     if (day === getLocalDateString(yesterday)) return 'Yesterday'
-    return date.toLocaleDateString('en-US', {
+    return date.toLocaleDateString(locale, {
       weekday: 'short',
       month: 'short',
       day: 'numeric',
@@ -2957,7 +3001,7 @@
     }
 
     function formatDayLong(date) {
-      return date.toLocaleDateString('en-US', {
+      return date.toLocaleDateString(locale, {
         weekday: 'short',
         month: 'short',
         day: 'numeric',
@@ -3045,7 +3089,12 @@
       const grid = createEl('div', 'os-heatmap-grid')
       grid.style.setProperty('--os-weeks', weeks)
       scroller.appendChild(grid)
-      ;['Mon', '', 'Wed', '', 'Fri', '', 'Sun'].forEach((label, i) => {
+      // Monday first; 2024-01-01 was a Monday
+      ;[0, null, 2, null, 4, null, 6].map((offset) =>
+        offset === null
+          ? ''
+          : formatDate(new Date(2024, 0, 1 + offset), { weekday: 'short' }),
+      ).forEach((label, i) => {
         const weekday = createEl('div', 'os-heatmap-weekday', label)
         weekday.style.gridRow = String(i + 2)
         grid.appendChild(weekday)
@@ -3058,7 +3107,7 @@
         const monthLabel = createEl(
           'div',
           'os-heatmap-month',
-          first.toLocaleDateString('en-US', { month: 'short' }),
+          first.toLocaleDateString(locale, { month: 'short' }),
         )
         monthLabel.style.gridColumn = String(week + 2)
         grid.appendChild(monthLabel)
@@ -3102,7 +3151,7 @@
           createEl(
             'div',
             'os-heatmap-mini-title',
-            new Date(year, month, 1).toLocaleDateString('en-US', {
+            new Date(year, month, 1).toLocaleDateString(locale, {
               month: 'short',
             }),
           ),
@@ -3487,7 +3536,7 @@
         const sunday = new Date(monday)
         sunday.setDate(monday.getDate() + 6)
         const short = { month: 'short', day: 'numeric' }
-        label = `${monday.toLocaleDateString('en-US', short)} – ${sunday.toLocaleDateString('en-US', short)}`
+        label = `${monday.toLocaleDateString(locale, short)} – ${sunday.toLocaleDateString(locale, short)}`
         totalText = offset === 0 ? 'this week' : `for ${label}`
 
         for (let i = 0; i < 7; i++) {
@@ -3497,7 +3546,7 @@
           data.push({
             key: dayStr,
             value: dayTotals[dayStr] || 0,
-            label: `${date.toLocaleDateString('en-US', { weekday: 'short' })} ${date.getDate()}`,
+            label: `${date.toLocaleDateString(locale, { weekday: 'short' })} ${date.getDate()}`,
             isCurrent: dayStr === todayStr,
           })
         }
@@ -3508,7 +3557,7 @@
           target.getMonth() + 1,
           0,
         ).getDate()
-        label = target.toLocaleDateString('en-US', {
+        label = target.toLocaleDateString(locale, {
           month: 'long',
           year: 'numeric',
         })
@@ -3543,7 +3592,7 @@
             month: i,
             year: targetYear,
             value: monthTotals[i],
-            label: new Date(targetYear, i, 1).toLocaleDateString('en-US', {
+            label: new Date(targetYear, i, 1).toLocaleDateString(locale, {
               month: 'short',
             }),
             isCurrent: offset === 0 && i === now.getMonth(),
@@ -3841,7 +3890,7 @@
           'os-otd-date',
           isToday
             ? 'Today'
-            : targetDate.toLocaleDateString('en-US', {
+            : targetDate.toLocaleDateString(locale, {
                 month: 'long',
                 day: 'numeric',
                 year: 'numeric',
@@ -3853,12 +3902,12 @@
           'div',
           'os-otd-weekday',
           isToday
-            ? targetDate.toLocaleDateString('en-US', {
+            ? targetDate.toLocaleDateString(locale, {
                 weekday: 'long',
                 month: 'long',
                 day: 'numeric',
               })
-            : targetDate.toLocaleDateString('en-US', { weekday: 'long' }),
+            : targetDate.toLocaleDateString(locale, { weekday: 'long' }),
         ),
       )
       header.appendChild(dateWrap)
@@ -3870,7 +3919,7 @@
       const todayBtn = createEl(
         'button',
         'os-btn',
-        targetDate.toLocaleDateString('en-US', {
+        targetDate.toLocaleDateString(locale, {
           month: 'short',
           day: 'numeric',
           year: 'numeric',
@@ -4041,7 +4090,13 @@
         let displayHour = hour % 12
         displayHour = displayHour === 0 ? 12 : displayHour
         const ampm = hour < 12 || hour === 24 ? 'am' : 'pm'
-        const hourLabel = createEl('span', '', `${displayHour}${ampm}`)
+        const hourLabel = createEl(
+          'span',
+          '',
+          uses24HourClock
+            ? `${String(hour).padStart(2, '0')}:00`
+            : `${displayHour}${ampm}`,
+        )
         Object.assign(hourLabel.style, {
           // At the left edge, clear of the session bars and the markers
           position: 'absolute',
@@ -4138,14 +4193,10 @@
           transition: 'transform 0.15s, box-shadow 0.15s',
         })
 
-        let tooltipHour = hour % 12
-        tooltipHour = tooltipHour === 0 ? 12 : tooltipHour
-        const tooltipAmpm = hour < 12 ? 'am' : 'pm'
-        const tooltipMinute = minute.toString().padStart(2, '0')
         const note = event.image ? ' (image)' : event.isO ? '' : ' (watched)'
         marker.title = event.session
           ? `Session ${event.title}`
-          : `${tooltipHour}:${tooltipMinute}${tooltipAmpm} - ${item.title}${note}`
+          : `${formatClock(event.time)} - ${item.title}${note}`
 
         // Thumbnail preview shown on hover, on the same side as the marker
         const thumbnailPreview = createEl('div')
@@ -4287,13 +4338,7 @@
           )
           videoItem.appendChild(infoContainer)
 
-          // Format time as 12-hour with am/pm
-          let hours = time.getHours()
-          const minutes = time.getMinutes()
-          const ampm = hours >= 12 ? 'pm' : 'am'
-          hours = hours % 12
-          hours = hours ? hours : 12 // 0 should be 12
-          const timeStr = `${hours}:${minutes.toString().padStart(2, '0')}${ampm}`
+          const timeStr = formatClock(time)
 
           // The time watched in this viewing, like in Sessions; shown once
           // when a viewing has more than one O or play
@@ -4412,6 +4457,8 @@
     const root = createEl('div', 'os')
     root.id = 'ostats-root'
     el.appendChild(root)
+    // Dates and times are written in Stash's language
+    await localeReady
 
     // Page header
     const hero = createEl('header', 'os-hero')
@@ -4423,7 +4470,7 @@
       createEl(
         'div',
         'os-hero-sub',
-        new Date().toLocaleDateString('en-US', {
+        new Date().toLocaleDateString(locale, {
           weekday: 'long',
           month: 'long',
           day: 'numeric',
