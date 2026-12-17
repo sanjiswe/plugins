@@ -1,6 +1,6 @@
 name: O Stats
 description: Adds O stats to the stats page
-version: 2.4
+version: 2.5
 url: https://discourse.stashapp.cc/t/o-stats/4766/7
 ui:
   css:

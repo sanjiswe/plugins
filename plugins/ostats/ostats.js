@@ -702,6 +702,7 @@
               watchTime: data.watch_time || {},
               imageOHistory: data.image_o_history || {},
               playback: Array.isArray(data.playback) ? data.playback : [],
+              libraryGrowth: data.library_growth || null,
             }
           : { watchTime: data, imageOHistory: {}, playback: [] }
       }
@@ -2079,11 +2080,17 @@
   // ===== LIBRARY GROWTH =====
   // How the library has grown: the total at the end of each month (or
   // year), as bars like the O and watch time graphs. Videos and storage
-  // come from when each scene was added to Stash, so scenes since deleted
-  // aren't counted; O's come from the O history, and watch time from what
-  // O Stats has tracked.
+  // come from when each scene was added to Stash; O's come from the O
+  // history, and watch time from what O Stats has tracked.
+  //
+  // Stash forgets a deleted scene (and its O's) completely, so every tab's
+  // total at the end of each month is saved in odata.json (osaver.py).
+  // Once a month is over it stays as saved, so deleting a scene only lowers
+  // this month. Months from before they were saved come from what's still
+  // there.
 
-  // Every scene in the library, just when it was added and its files' size
+  // Every scene in the library: the month it was added, when, and the size
+  // of its files
   async function getLibraryGrowthScenes() {
     const data = await callGQL({
       query: `query {
@@ -2092,38 +2099,137 @@
         }
       }`,
     })
-    return data.findScenes?.scenes || []
-  }
-
-  function createLibraryGrowth(
-    parent,
-    libraryScenes,
-    oHistoryCache,
-    watchTimeData,
-  ) {
-    // Added per month: 'YYYY-MM' -> amount
-    const addedByMonth = { videos: {}, storage: {}, os: {}, watch: {} }
-    const addTo = (totals, month, amount) => {
-      totals[month] = (totals[month] || 0) + amount
-    }
-    libraryScenes.forEach((scene) => {
+    const scenes = []
+    ;(data.findScenes?.scenes || []).forEach((scene) => {
       const added = new Date(scene.created_at)
       if (isNaN(added.getTime())) return
-      const month = getLocalDateString(added).slice(0, 7)
-      addTo(addedByMonth.videos, month, 1)
-      addTo(
-        addedByMonth.storage,
-        month,
-        (scene.files || []).reduce((sum, file) => sum + (Number(file.size) || 0), 0),
-      )
+      scenes.push({
+        month: getLocalDateString(added).slice(0, 7),
+        addedMs: added.getTime(),
+        size: (scene.files || []).reduce(
+          (sum, file) => sum + (Number(file.size) || 0),
+          0,
+        ),
+      })
     })
-    Object.keys(oHistoryCache.dayTotals).forEach((day) => {
-      addTo(addedByMonth.os, day.slice(0, 7), oHistoryCache.dayTotals[day])
+    return scenes
+  }
+
+  // 'YYYY-MM' -> the month after it
+  function nextMonthKey(key) {
+    const [year, month] = key.split('-').map(Number)
+    return getLocalDateString(new Date(year, month, 1)).slice(0, 7)
+  }
+
+  // The tabs of Library Growth, all saved month by month
+  const GROWTH_METRICS = ['videos', 'storage', 'os', 'watch']
+
+  // Each tab's total at the end of each month, from the first one to this
+  // one: { 'YYYY-MM': { videos, storage, os, watch } }. This month is
+  // Stash as it is; past months are as saved, or else the month before
+  // plus what was added in it that's still there. The month of the last
+  // save also gets what came after that save: scenes and O's by their
+  // time, watch time by day (it only grows, so the larger of the two).
+  function getLibraryTotals(libraryScenes, oHistoryCache, watchTimeData, saved) {
+    const months = saved?.months || {}
+    const savedMonth = saved?.saved_month || null
+    const savedAtMs = saved?.saved_at ? new Date(saved.saved_at).getTime() : NaN
+    const thisMonth = getLocalDateString(new Date()).slice(0, 7)
+
+    const empty = () => ({ videos: 0, storage: 0, os: 0, watch: 0 })
+    const added = {}
+    const now = empty()
+    const sinceSave = empty()
+    function add(month, metric, amount, timeMs) {
+      added[month] = added[month] || empty()
+      added[month][metric] += amount
+      now[metric] += amount
+      if (month === savedMonth && timeMs > savedAtMs) {
+        sinceSave[metric] += amount
+      }
+    }
+    libraryScenes.forEach(({ month, addedMs, size }) => {
+      add(month, 'videos', 1, addedMs)
+      add(month, 'storage', size, addedMs)
     })
+    ;[oHistoryCache.dayMap, oHistoryCache.imageDayMap].forEach((dayMap) =>
+      dayMap.forEach((events, day) =>
+        events.forEach(({ time }) =>
+          add(day.slice(0, 7), 'os', 1, time.getTime()),
+        ),
+      ),
+    )
     Object.keys(watchTimeData).forEach((day) => {
       const seconds = getWatchSeconds(watchTimeData[day])
-      if (seconds > 0) addTo(addedByMonth.watch, day.slice(0, 7), seconds)
+      if (seconds > 0) add(day.slice(0, 7), 'watch', seconds, NaN)
     })
+
+    const totals = {}
+    const first = Object.keys(added).concat(Object.keys(months)).sort()[0]
+    if (!first) return totals
+    let previous = empty()
+    for (let key = first; key <= thisMonth; key = nextMonthKey(key)) {
+      const value = {}
+      GROWTH_METRICS.forEach((metric) => {
+        const live = previous[metric] + (added[key]?.[metric] || 0)
+        const kept = months[key]?.[metric]
+        if (key === thisMonth) {
+          value[metric] = now[metric]
+        } else if (typeof kept !== 'number') {
+          value[metric] = live
+        } else if (key !== savedMonth) {
+          value[metric] = kept
+        } else if (metric === 'watch') {
+          value[metric] = Math.max(kept, live)
+        } else {
+          value[metric] = kept + sinceSave[metric]
+        }
+      })
+      totals[key] = value
+      previous = value
+    }
+    return totals
+  }
+
+  // Save the totals when they've changed (osaver.py keeps past months as
+  // they were first saved)
+  function saveLibraryTotals(totals, saved) {
+    const thisMonth = getLocalDateString(new Date()).slice(0, 7)
+    const unchanged =
+      saved?.saved_month === thisMonth &&
+      Object.keys(totals).every((key) =>
+        GROWTH_METRICS.every(
+          (metric) => saved.months?.[key]?.[metric] === totals[key][metric],
+        ),
+      )
+    if (unchanged) return
+    runPluginOperation({
+      mode: 'library_growth',
+      months: JSON.stringify(totals),
+      month: thisMonth,
+      saved_at: new Date().toISOString(),
+    })
+      .then(() => debugLog('Saved library growth'))
+      .catch((err) =>
+        console.error('[OStats] Failed to save library growth:', err),
+      )
+  }
+
+  function createLibraryGrowth(parent, libraryTotals) {
+    // Change per month: 'YYYY-MM' -> amount (less than none when more was
+    // deleted than added). Each tab starts at its own first month.
+    const addedByMonth = { videos: {}, storage: {}, os: {}, watch: {} }
+    let previous = { videos: 0, storage: 0, os: 0, watch: 0 }
+    Object.keys(libraryTotals)
+      .sort()
+      .forEach((month) => {
+        GROWTH_METRICS.forEach((metric) => {
+          const value = libraryTotals[month][metric]
+          if (value === 0 && previous[metric] === 0) return
+          addedByMonth[metric][month] = value - previous[metric]
+        })
+        previous = libraryTotals[month]
+      })
 
     const metrics = {
       videos: {
@@ -2266,10 +2372,12 @@
       const currentKey = monthKey(now.getFullYear(), now.getMonth())
       const grandTotal = totalThrough(currentKey)
       const addedThisYear = grandTotal - totalThrough(`${thisYear - 1}-12`)
+      // "+3", "−1"
+      const signed = (n) => (n < 0 ? `−${format(-n)}` : `+${format(n)}`)
       totalEl.innerHTML = ''
       totalEl.append(
         createEl('strong', '', total(grandTotal)),
-        ` · ${addedThisYear > 0 ? '+' : ''}${format(addedThisYear)} this year`,
+        ` · ${signed(addedThisYear)} this year`,
       )
 
       // Bars: the total at the end of each month of the year, or of each
@@ -2333,7 +2441,7 @@
         barArea.appendChild(barEl)
         col.appendChild(createEl('div', 'os-chart-label', bar.label))
         if (bar.value !== null) {
-          barEl.title = `${bar.long}: ${total(bar.value)} (+${format(bar.added)})`
+          barEl.title = `${bar.long}: ${total(bar.value)} (${signed(bar.added)})`
         }
         // A year's bar opens its months
         if (view === 'year' && bar.value) {
@@ -4749,12 +4857,14 @@
       getLibraryGrowthScenes()
         .then((libraryScenes) => {
           loading.remove()
-          createLibraryGrowth(
-            section,
+          const libraryTotals = getLibraryTotals(
             libraryScenes,
             oHistoryCache,
             watchTimeData,
+            oData.libraryGrowth,
           )
+          saveLibraryTotals(libraryTotals, oData.libraryGrowth)
+          createLibraryGrowth(section, libraryTotals)
           // An empty library has nothing to show
           if (section.children.length === 1) section.remove()
         })

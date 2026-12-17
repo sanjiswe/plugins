@@ -9,6 +9,14 @@ Run by O Stats through Stash's runPluginOperation with an "args" map. Modes:
              Returns the image's number of saved O's
   save     - replace the data with {o_data} (a JSON string, used by Import).
              Files without image O's or playback leave those alone
+  library_growth
+           - save Library Growth's totals at the end of each month,
+             {months} (JSON {"YYYY-MM": {"videos": n, "storage": bytes,
+             "os": n, "watch": seconds}}),
+             seen in {month} (this month, YYYY-MM) at {saved_at}. Past
+             months are kept as first saved, so deleting a scene doesn't
+             change them; only the month of the last save (finishing it
+             off) and later ones are updated
   load     - return all data
 
 The file holds watch time in seconds per day, the time of every O on each
@@ -18,7 +26,12 @@ actually watched. Sessions are worked out from the stretches.
   {"watch_time": {"2026-10-18": 1219},
    "image_o_history": {"42": ["2026-10-18T21:04:11.000Z"]},
    "playback": [{"id": "lq3k9a", "scene": "123", "start": 1761962530,
-                 "end": 1761963930, "seconds": 1380}]}
+                 "end": 1761963930, "seconds": 1380}],
+   "library_growth": {"saved_month": "2026-12",
+                      "saved_at": "2026-12-17T09:30:00.000Z",
+                      "months": {"2026-10": {"videos": 187,
+                                             "storage": 734003200,
+                                             "os": 42, "watch": 86400}}}}
 
 Keys this version doesn't know are kept as they are, so data from a newer
 version isn't lost when an older one saves.
@@ -43,6 +56,7 @@ DATA_FILE = os.path.join(PLUGIN_DIR, 'odata.json')
 LEGACY_FILE = os.path.join(PLUGIN_DIR, 'watch_data.json')
 LOCK_FILE = DATA_FILE + '.lock'
 DAY_PATTERN = re.compile(r'^\d{4}-\d{2}-\d{2}$')
+MONTH_PATTERN = re.compile(r'^\d{4}-\d{2}$')
 STRETCH_ID_PATTERN = re.compile(r'^[A-Za-z0-9_-]{1,40}$')
 KNOWN_KEYS = ('watch_time', 'image_o_history', 'playback')
 
@@ -273,6 +287,42 @@ def replace_file(source, target):
             time.sleep(0.05)
 
 
+GROWTH_METRICS = ('videos', 'storage', 'os', 'watch')
+
+
+def growth_month(value):
+    """A month's totals, {"videos": n, "storage": bytes, "os": n,
+    "watch": seconds} (any of them), or None if there are none."""
+    if not isinstance(value, dict):
+        return None
+    result = {}
+    for key in GROWTH_METRICS:
+        number = value.get(key)
+        if isinstance(number, (int, float)) and not isinstance(number, bool):
+            result[key] = max(0, int(number))
+    return result or None
+
+
+def normalize_library_growth(raw):
+    if not isinstance(raw, dict):
+        return {'saved_month': None, 'saved_at': None, 'months': {}}
+    months = raw.get('months') if isinstance(raw.get('months'), dict) else {}
+    saved_month = raw.get('saved_month')
+    return {
+        'saved_month': saved_month
+        if isinstance(saved_month, str) and MONTH_PATTERN.match(saved_month)
+        else None,
+        'saved_at': parse_time(raw.get('saved_at')),
+        'months': {
+            month: totals
+            for month, totals in (
+                (str(m), growth_month(v)) for m, v in months.items()
+            )
+            if MONTH_PATTERN.match(month) and totals
+        },
+    }
+
+
 class FileLock:
     """Lock file so two saves running at once take turns. A lock left behind
     by a crashed run is cleared after 30 seconds."""
@@ -393,6 +443,42 @@ def main():
                     }
                 )
             )
+        elif mode == 'library_growth':
+            months = args.get('months') or {}
+            if isinstance(months, str):
+                months = json.loads(months)
+            month = str(args.get('month', ''))
+            saved_at = parse_time(args.get('saved_at'))
+            if not isinstance(months, dict):
+                raise ValueError('Invalid months')
+            if not MONTH_PATTERN.match(month) or not saved_at:
+                raise ValueError(f'Invalid month or time: {month!r}')
+            with FileLock():
+                data = read_data()
+                growth = normalize_library_growth(
+                    data['other'].get('library_growth')
+                )
+                saved = growth['months']
+                # Months before the last save are done: they stay as saved,
+                # only getting totals they don't have yet. The last save's
+                # month is finished off once, as more may have come after it.
+                open_from = growth['saved_month'] or ''
+                for key, value in months.items():
+                    totals = growth_month(value)
+                    if not MONTH_PATTERN.match(str(key)) or not totals:
+                        continue
+                    if key not in saved or key >= open_from:
+                        saved[key] = {**saved.get(key, {}), **totals}
+                    else:
+                        saved[key] = {**totals, **saved[key]}
+                # A tab with a stale clock doesn't move the last save back
+                if not growth['saved_month'] or month >= growth['saved_month']:
+                    growth['saved_month'] = month
+                    growth['saved_at'] = saved_at
+                growth['months'] = dict(sorted(saved.items()))
+                data['other']['library_growth'] = growth
+                write_data(data)
+            print(json.dumps({'output': len(growth['months'])}))
         else:
             data = read_data()
             data.update(data.pop('other'))
