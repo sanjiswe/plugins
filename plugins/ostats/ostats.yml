@@ -46,6 +46,18 @@ settings:
     displayName: 'Hide All Time & Records'
     type: BOOLEAN
     description: Hides the whole All Time & Records row (total O's, total plays, total play duration, most O's in one day, most time spent in one day and average min/O). Default false.
+  06aa_hideTotalOs:
+    displayName: "[All Time & Records] Hide Total O's"
+    type: BOOLEAN
+    description: Hides the Total O's stat. Has no effect if Hide All Time & Records is on. Default false.
+  06ab_hideTotalPlays:
+    displayName: '[All Time & Records] Hide Total Plays'
+    type: BOOLEAN
+    description: Hides the Total Plays stat. Has no effect if Hide All Time & Records is on. Default false.
+  06ac_hideTotalPlayDuration:
+    displayName: '[All Time & Records] Hide Total Play Duration'
+    type: BOOLEAN
+    description: Hides the Total Play Duration stat. Past a day, it also shows the time in days underneath. Has no effect if Hide All Time & Records is on. Default false.
   06b_hideTopStatsRecordDay:
     displayName: "[All Time & Records] Hide Most O's in One Day"
     type: BOOLEAN

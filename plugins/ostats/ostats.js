@@ -59,7 +59,7 @@
       const saved = data.configuration?.plugins?.ostats || {}
       const settings = {}
       Object.keys(saved).forEach((key) => {
-        settings[key.replace(/^\d+[a-z]?_/, '')] = saved[key]
+        settings[key.replace(/^\d+[a-z]*_/, '')] = saved[key]
       })
       return settings
     } catch (e) {
@@ -3458,25 +3458,35 @@
     }
   }
 
-  function createAllTimeStats(grid, stats) {
-    createStatCard(grid, {
-      icon: '💦',
-      value: formatNumber(stats.total_o_count),
-      label: "Total O's",
-      accent: 'var(--os-blue)',
-    })
-    createStatCard(grid, {
-      icon: '▶️',
-      value: formatNumber(stats.total_play_count),
-      label: 'Total Plays',
-      accent: 'var(--os-amber)',
-    })
-    createStatCard(grid, {
-      icon: '🕒',
-      value: formatDuration(stats.total_play_duration),
-      label: 'Total Play Duration',
-      accent: 'var(--os-green)',
-    })
+  // Stash's totals, each with its own setting. Past a day, the play
+  // duration also shows in days: "1d 17h 41m"
+  function createAllTimeStats(grid, stats, settings) {
+    if (!settings.hideTotalOs) {
+      createStatCard(grid, {
+        icon: '💦',
+        value: formatNumber(stats.total_o_count),
+        label: "Total O's",
+        accent: 'var(--os-blue)',
+      })
+    }
+    if (!settings.hideTotalPlays) {
+      createStatCard(grid, {
+        icon: '▶️',
+        value: formatNumber(stats.total_play_count),
+        label: 'Total Plays',
+        accent: 'var(--os-amber)',
+      })
+    }
+    if (!settings.hideTotalPlayDuration) {
+      const seconds = stats.total_play_duration || 0
+      createStatCard(grid, {
+        icon: '🕒',
+        value: formatDuration(seconds),
+        label: 'Total Play Duration',
+        sub: seconds >= 86400 ? formatLongDuration(seconds) : null,
+        accent: 'var(--os-green)',
+      })
+    }
   }
 
   function createLibraryStats(grid, stats) {
@@ -4552,6 +4562,435 @@
     window.onThisDayRender = renderDay
   }
 
+  // ===== SETTINGS =====
+  // ⚙ Settings on the stats page opens every setting in one place, in the
+  // order of the page. They're saved as Stash's plugin settings (the same
+  // ones under Settings > Plugins), so they follow you to every device.
+  //
+  // Each setting's key is as in ostats.yml. Settings named hide... are
+  // turned around, so on always means shown.
+  //   row:   the whole section on or off (a switch in its heading)
+  //   cards: the section's cards as outlines: green is shown, red hidden
+  //   items: a switch each; type 'number' for a number box instead
+  const SETTINGS_LAYOUT = [
+    {
+      title: 'Everywhere',
+      items: [
+        {
+          key: '00_hideImageOs',
+          label: "Image O's",
+          note: "Count O's on images in the stats. Their times are saved either way.",
+        },
+      ],
+    },
+    {
+      title: 'Today & Weekly',
+      row: '01_hideTopStats',
+      cards: [
+        { key: '02_hideTopStatsOsToday', label: "O's Today", icon: '💦' },
+        { key: '04_hideTopStatsStreak', label: 'Streak', icon: '🔥' },
+        { key: '04a_hideTodayWatchTime', label: 'Watch Time Today', icon: '📺' },
+        { key: '04b_hideTodayVideosWatched', label: 'Videos Watched', icon: '🎞️' },
+        { key: '04c_hideTodayAvgMinPerO', label: 'Avg min/O', icon: '⏱️' },
+      ],
+      items: [
+        {
+          key: '04d_hideThisWeek',
+          label: 'This week in each card',
+          note: "This week's totals, day-by-day bars and comparisons with other weeks.",
+        },
+      ],
+    },
+    {
+      title: 'All Time & Records',
+      row: '06a_hideAllTimeStats',
+      cards: [
+        { key: '06aa_hideTotalOs', label: "Total O's", icon: '💦' },
+        { key: '06ab_hideTotalPlays', label: 'Total Plays', icon: '▶️' },
+        { key: '06ac_hideTotalPlayDuration', label: 'Total Play Duration', icon: '🕒' },
+        { key: '06b_hideTopStatsRecordDay', label: "Most O's in One Day", icon: '☔' },
+        { key: '06c_hideTopStatsRecordSession', label: 'Most Time in One Day', icon: '⌛' },
+        { key: '06d_hideTopStatsAverageMinPerO', label: 'Average min/O', icon: '⏱️' },
+      ],
+    },
+    {
+      title: 'Highlights',
+      row: '07_hideSceneHighlights',
+      highlights: true,
+      cards: [
+        { key: '08_hideSceneHighlightsMostOs', label: "Scene with Most O's" },
+        { key: '09_hideSceneHighlightsLongestPlay', label: 'Longest Play Duration' },
+        { key: '10_hideSceneHighlightsMostRecentO', label: 'Most Recent O' },
+        { key: '11_hideSceneHighlightsOldestO', label: 'Oldest O' },
+        {
+          key: '11a_hideHighlightsMostOImage',
+          label: "Image with Most O's",
+          needsImageOs: true,
+        },
+      ],
+    },
+    {
+      title: 'Graphs & Calendars',
+      cards: [
+        { key: '12_hideOGraph', label: 'O Graph', icon: '📊' },
+        { key: '13_hideWatchTimeGraph', label: 'Watch Time Graph', icon: '📈' },
+        { key: '13a_hideOCalendar', label: 'O Calendar', icon: '🗓️' },
+        { key: '13b_hideWatchCalendar', label: 'Watch Calendar', icon: '📅' },
+      ],
+    },
+    { title: 'Top Performing', row: '14_hideTopPerforming' },
+    {
+      title: 'On This Day',
+      row: '15_hideOnThisDay',
+      items: [
+        {
+          key: '16_hideOnThisDayTimelineOs',
+          label: "O's on the timeline",
+          note: 'Blue markers for each O.',
+        },
+        {
+          key: '17_showOnThisDayTimelineWatches',
+          label: 'Watches on the timeline',
+          note: 'Gray markers for videos watched without an O.',
+        },
+        {
+          key: '20_hideOnThisDayStats',
+          label: 'Stats',
+          note: "The day's O's, watch time, videos watched and average min/O.",
+        },
+      ],
+    },
+    {
+      title: 'Sessions',
+      row: '20a_hideSessions',
+      rowNote: "In On This Day. They're still recorded while hidden.",
+      items: [
+        {
+          key: '20d_showWatchedTime',
+          label: 'Time watched per video',
+          note: "In Sessions and Content Viewed. A session's total always shows.",
+        },
+        {
+          key: '20b_sessionBreakMinutes',
+          type: 'number',
+          label: 'Break between sessions',
+          unit: 'minutes',
+          fallback: DEFAULT_SESSION_BREAK_MINUTES,
+          note: 'How long nothing plays before a new session starts.',
+        },
+        {
+          key: '20c_sessionMinVideos',
+          type: 'number',
+          label: 'Videos needed for a session',
+          unit: 'videos',
+          fallback: DEFAULT_SESSION_MIN_VIDEOS,
+          note: 'Sessions with fewer still count toward watch time.',
+        },
+      ],
+    },
+    {
+      title: 'Library',
+      items: [
+        {
+          key: '21_showLibraryStats',
+          label: 'Library',
+          note: 'Scenes, images, galleries, performers, studios, groups and tags.',
+        },
+        {
+          key: '21a_hideLibraryGrowth',
+          label: 'Library Growth',
+          note: 'How your library has grown, month by month.',
+        },
+      ],
+    },
+    {
+      title: 'Backup',
+      items: [
+        {
+          key: '22_hideExportImportButtons',
+          label: 'Export and Import buttons',
+          note: 'At the bottom of the page.',
+        },
+      ],
+    },
+  ]
+
+  // hide... settings are turned around: on means shown
+  const isHideKey = (key) => /^\d+[a-z]*_hide/.test(key)
+
+  // The settings as Stash saved them, keys and all
+  async function getRawPluginConfig() {
+    const data = await callGQL({ query: 'query { configuration { plugins } }' })
+    return { ...(data.configuration?.plugins?.ostats || {}) }
+  }
+
+  // Stash replaces all of a plugin's settings at once, so every save sends
+  // them all. Saves go one at a time; a change made while one is going is
+  // sent once it's done.
+  function createSettingsSaver(config, onStatus) {
+    let saving = false
+    let queued = false
+    async function save() {
+      if (saving) {
+        queued = true
+        return
+      }
+      saving = true
+      onStatus('Saving…')
+      try {
+        await callGQL({
+          query: `mutation ($input: Map!) {
+            configurePlugin(plugin_id: "ostats", input: $input)
+          }`,
+          variables: { input: { ...config } },
+        })
+        onStatus(queued ? 'Saving…' : 'Saved')
+      } catch (e) {
+        console.error('[OStats] Failed to save settings:', e)
+        onStatus("Couldn't save. Try again.", true)
+      } finally {
+        saving = false
+        if (queued) {
+          queued = false
+          save()
+        }
+      }
+    }
+    return save
+  }
+
+  // A sliding switch; onChange gets the new state
+  function createSwitch(on, onChange, label) {
+    const button = createEl('button', 'os-switch')
+    button.type = 'button'
+    button.setAttribute('role', 'switch')
+    button.setAttribute('aria-label', label)
+    const set = (value) => {
+      on = value
+      button.setAttribute('aria-checked', String(on))
+    }
+    set(on)
+    button.addEventListener('click', () => {
+      set(!on)
+      onChange(on)
+    })
+    return { button, set }
+  }
+
+  async function openSettings() {
+    if (document.querySelector('.os-settings-overlay')) return
+    const overlay = createEl('div', 'os-settings os-settings-overlay')
+    const dialog = createEl('div', 'os-settings-dialog')
+    dialog.setAttribute('role', 'dialog')
+    dialog.setAttribute('aria-label', 'O Stats settings')
+    overlay.appendChild(dialog)
+    document.body.appendChild(overlay)
+    const bodyOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+
+    const head = createEl('div', 'os-settings-head')
+    const titleWrap = createEl('div')
+    titleWrap.appendChild(createEl('h3', 'os-settings-title', 'Settings'))
+    const status = createEl(
+      'div',
+      'os-settings-status',
+      'Changes save as you go and show when you close this.',
+    )
+    titleWrap.appendChild(status)
+    head.appendChild(titleWrap)
+    const closeBtn = createEl('button', 'os-btn os-btn-icon', '✕')
+    closeBtn.type = 'button'
+    closeBtn.title = 'Close'
+    head.appendChild(closeBtn)
+    dialog.appendChild(head)
+
+    const body = createEl('div', 'os-settings-body')
+    body.appendChild(createEl('div', 'os-settings-loading', 'Loading…'))
+    dialog.appendChild(body)
+
+    const foot = createEl('div', 'os-settings-foot')
+    const pluginsLink = createEl('a', 'os-settings-link', 'Also under Settings > Plugins')
+    pluginsLink.href = '/settings?tab=plugins'
+    const doneBtn = createEl('button', 'os-btn os-btn-primary', 'Done')
+    doneBtn.type = 'button'
+    foot.append(pluginsLink, doneBtn)
+    dialog.appendChild(foot)
+
+    let changed = false
+    function close() {
+      overlay.remove()
+      document.body.style.overflow = bodyOverflow
+      document.removeEventListener('keydown', onKey)
+      // Redraw the page with the new settings
+      if (changed) redrawStats()
+    }
+    const onKey = (e) => {
+      if (e.key === 'Escape') close()
+    }
+    document.addEventListener('keydown', onKey)
+    overlay.addEventListener('mousedown', (e) => {
+      if (e.target === overlay) close()
+    })
+    closeBtn.addEventListener('click', close)
+    doneBtn.addEventListener('click', close)
+
+    let config
+    try {
+      config = await getRawPluginConfig()
+    } catch (e) {
+      console.error('[OStats] Failed to load settings:', e)
+      body.innerHTML = ''
+      body.appendChild(
+        createEl('div', 'os-settings-loading', "Couldn't load the settings."),
+      )
+      return
+    }
+    const save = createSettingsSaver(config, (text, isError) => {
+      status.innerText = text
+      status.classList.toggle('is-error', !!isError)
+    })
+    // Keys whose look depends on another (cards under a section switch,
+    // Image with Most O's under Image O's) are redrawn when it changes
+    const refreshers = []
+    const refreshAll = () => refreshers.forEach((refresh) => refresh())
+    const isShown = (key) =>
+      isHideKey(key) ? !config[key] : !!config[key]
+    function setShown(key, shown) {
+      config[key] = isHideKey(key) ? !shown : shown
+      changed = true
+      save()
+      refreshAll()
+    }
+
+    body.innerHTML = ''
+    SETTINGS_LAYOUT.forEach((group) => {
+      const section = createEl('section', 'os-settings-section')
+      const sectionHead = createEl('div', 'os-settings-section-head')
+      const headText = createEl('div')
+      headText.appendChild(createEl('h4', 'os-settings-section-title', group.title))
+      if (group.rowNote) {
+        headText.appendChild(createEl('div', 'os-settings-note', group.rowNote))
+      }
+      sectionHead.appendChild(headText)
+      section.appendChild(sectionHead)
+      body.appendChild(section)
+
+      const rowShown = () => !group.row || isShown(group.row)
+      if (group.row) {
+        const rowState = createEl('span', 'os-settings-state')
+        const toggle = createSwitch(
+          isShown(group.row),
+          (on) => setShown(group.row, on),
+          `Show ${group.title}`,
+        )
+        const control = createEl('label', 'os-settings-row-switch')
+        control.append(rowState, toggle.button)
+        sectionHead.appendChild(control)
+        refreshers.push(() => {
+          rowState.innerText = rowShown() ? 'Showing' : 'Hidden'
+          section.classList.toggle('is-off', !rowShown())
+        })
+      }
+
+      if (group.cards) {
+        const cards = createEl(
+          'div',
+          group.highlights ? 'os-settings-cards is-highlights' : 'os-settings-cards',
+        )
+        section.appendChild(cards)
+        group.cards.forEach((card) => {
+          const tile = createEl('button', 'os-settings-card')
+          tile.type = 'button'
+          if (group.highlights) {
+            tile.appendChild(createEl('span', 'os-skeleton-thumb'))
+          } else {
+            tile.appendChild(createEl('span', 'os-skeleton-icon', card.icon))
+            tile.appendChild(createEl('span', 'os-skeleton-value'))
+          }
+          tile.appendChild(createEl('span', 'os-settings-card-label', card.label))
+          const state = createEl('span', 'os-settings-card-state')
+          tile.appendChild(state)
+          tile.addEventListener('click', () => setShown(card.key, !isShown(card.key)))
+          cards.appendChild(tile)
+          refreshers.push(() => {
+            const shown = isShown(card.key)
+            const unavailable = !!card.needsImageOs && !isShown('00_hideImageOs')
+            tile.classList.toggle('is-on', shown && !unavailable)
+            tile.classList.toggle('is-unavailable', unavailable)
+            tile.disabled = unavailable || !rowShown()
+            state.innerText = unavailable
+              ? "Needs Image O's"
+              : shown
+                ? 'Showing'
+                : 'Hidden'
+            tile.title = unavailable
+              ? "Turn on Image O's (at the top) to show this"
+              : `Click to ${shown ? 'hide' : 'show'}`
+          })
+        })
+      }
+
+      ;(group.items || []).forEach((item) => {
+        const line = createEl('div', 'os-settings-item')
+        const text = createEl('div', 'os-settings-item-text')
+        text.appendChild(createEl('div', 'os-settings-item-label', item.label))
+        if (item.note) text.appendChild(createEl('div', 'os-settings-note', item.note))
+        line.appendChild(text)
+        section.appendChild(line)
+
+        if (item.type === 'number') {
+          const wrap = createEl('label', 'os-settings-number')
+          const input = createEl('input')
+          input.type = 'number'
+          input.min = '1'
+          input.step = '1'
+          input.placeholder = String(item.fallback)
+          input.value = Number(config[item.key]) > 0 ? String(config[item.key]) : ''
+          input.setAttribute('aria-label', item.label)
+          // Empty or not a positive number: back to the default
+          input.addEventListener('change', () => {
+            const value = Math.round(Number(input.value))
+            if (value > 0) config[item.key] = value
+            else delete config[item.key]
+            input.value = value > 0 ? String(value) : ''
+            changed = true
+            save()
+          })
+          wrap.append(input, createEl('span', 'os-settings-unit', item.unit))
+          line.appendChild(wrap)
+          refreshers.push(() => (input.disabled = !rowShown()))
+          return
+        }
+
+        const state = createEl('span', 'os-settings-state')
+        const toggle = createSwitch(
+          isShown(item.key),
+          (on) => setShown(item.key, on),
+          item.label,
+        )
+        const control = createEl('label', 'os-settings-item-switch')
+        control.append(state, toggle.button)
+        line.appendChild(control)
+        refreshers.push(() => {
+          state.innerText = isShown(item.key) ? 'Showing' : 'Hidden'
+          toggle.button.disabled = !rowShown()
+          line.classList.toggle('is-off', !rowShown())
+        })
+      })
+    })
+    refreshAll()
+  }
+
+  // Draw the stats page again, as with new settings
+  function redrawStats() {
+    const root = document.getElementById('ostats-root')
+    if (!root) return
+    const statsPage = root.parentElement
+    root.remove()
+    window.onThisDayRender = null
+    setupStats(statsPage)
+  }
+
   onPageChange((path) => {
     if (path !== '/stats') return
     const statsPage = document.querySelector('div.container-fluid div.mt-5')
@@ -4588,10 +5027,11 @@
     )
     heroTitle.appendChild(heroText)
     hero.appendChild(heroTitle)
-    const settingsLink = createEl('a', 'os-btn', '⚙ Settings')
-    settingsLink.href = '/settings?tab=plugins'
-    settingsLink.title = 'O Stats settings are under Plugins'
-    hero.appendChild(settingsLink)
+    const settingsBtn = createEl('button', 'os-btn', '⚙ Settings')
+    settingsBtn.type = 'button'
+    settingsBtn.title = 'Choose what O Stats shows'
+    settingsBtn.addEventListener('click', openSettings)
+    hero.appendChild(settingsBtn)
     root.appendChild(hero)
 
     // Fast path: load lightweight stats data first.
@@ -4749,14 +5189,21 @@
     }
 
     // Stash's totals, then the records
+    const showTotals =
+      libraryStats &&
+      !(
+        settings.hideTotalOs &&
+        settings.hideTotalPlays &&
+        settings.hideTotalPlayDuration
+      )
     if (
       !settings.hideAllTimeStats &&
-      (libraryStats || allTimeRecords.length > 0)
+      (showTotals || allTimeRecords.length > 0)
     ) {
       const section = createSection(root, 'All Time & Records')
       const grid = createEl('div', 'os-grid os-grid-row')
       section.appendChild(grid)
-      if (libraryStats) createAllTimeStats(grid, libraryStats)
+      if (showTotals) createAllTimeStats(grid, libraryStats, settings)
       for (const [, create] of allTimeRecords) await create(grid)
     }
 
